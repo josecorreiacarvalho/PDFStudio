@@ -18,9 +18,93 @@ class PdfEngineModule : Module() {
 
     private var pending: Promise? = null
     private val requestCode = 7351
+    private fun importarPDFExterno(intent: Intent): Map<String, Any>? {
+    val uri = intent.data ?: return null
+    val context = appContext.reactContext
+        ?: throw IllegalStateException("Contexto indisponível.")
+
+    require(uri.scheme == "content" || uri.scheme == "file") {
+        "Endereço de arquivo incompatível."
+    }
+
+    var nome = "Documento.pdf"
+
+    if (uri.scheme == "content") {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                nome = cursor.getString(0) ?: nome
+            }
+        }
+    } else {
+        nome = uri.lastPathSegment ?: nome
+    }
+
+    val pasta = File(context.cacheDir, "PDFStudio/Externos")
+    pasta.mkdirs()
+
+    val destino = File(pasta, "${UUID.randomUUID()}.pdf")
+
+    try {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("PDF indisponível.")
+
+        input.use { origem ->
+            destino.outputStream().use { saida ->
+                origem.copyTo(saida)
+            }
+        }
+
+        return mapOf(
+            "uri" to Uri.fromFile(destino).toString(),
+            "name" to nome,
+            "size" to destino.length().toDouble()
+        )
+    } catch (e: Exception) {
+        destino.delete()
+        throw e
+    }
+}
 
     override fun definition() = ModuleDefinition {
         Name("PdfEngine")
+        Events("onPDFExterno")
+
+AsyncFunction("receberPDFExterno") {
+    val activity = appContext.currentActivity
+    val intent = activity?.intent
+
+    if (intent != null && intent.action == Intent.ACTION_VIEW) {
+        val arquivo = importarPDFExterno(intent)
+        intent.action = Intent.ACTION_MAIN
+        intent.data = null
+        arquivo
+    } else {
+        null
+    }
+}
+
+OnNewIntent { intent ->
+    if (intent.action == Intent.ACTION_VIEW) {
+        try {
+            val arquivo = importarPDFExterno(intent)
+
+            if (arquivo != null) {
+                sendEvent("onPDFExterno", arquivo)
+            }
+        } catch (e: Exception) {
+            sendEvent(
+                "onPDFExterno",
+                mapOf("erro" to (e.message ?: "Erro ao abrir PDF."))
+            )
+        }
+    }
+}
         AsyncFunction("converterPDF") { uri: String, formato: String ->
 
     val context = appContext.reactContext
@@ -189,7 +273,16 @@ class PdfEngineModule : Module() {
                                 }
                             }
 
-                            val extensao = nome.substringAfterLast(".", "")
+                            val extensao = nome.substringAfterLast(".", "").lowercase()
+
+                                require(extensao in listOf("pdf", "jpg", "jpeg", "png", "txt")) {
+                                    "Formato de arquivo não suportado."
+                                }
+
+                                val destino = File(
+                                    activity.cacheDir,
+                                    "${UUID.randomUUID()}.$extensao"
+                                )
 
 
                             val input = activity.contentResolver

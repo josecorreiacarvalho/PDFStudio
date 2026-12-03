@@ -1,4 +1,4 @@
-import { requireNativeModule } from "expo-modules-core";
+import { requireNativeModule, EventEmitter } from "expo-modules-core";
 
 export type PDFSelecionado = {
   uri: string;
@@ -15,6 +15,10 @@ type TipoArquivo =
   | "image/*"
   | "text/plain";
 
+export type PDFExterno =
+  | PDFSelecionado
+  | { erro: string };
+
 type PdfEngineModule = {
   converterPDF(
     uri: string,
@@ -25,9 +29,15 @@ type PdfEngineModule = {
     tipo: TipoArquivo,
     multiple: boolean
   ): Promise<Resultado>;
+
+  receberPDFExterno(): Promise<PDFSelecionado | null>;
 };
 
 const Native = requireNativeModule<PdfEngineModule>("PdfEngine");
+
+const emitter = new EventEmitter<{
+  onPDFExterno: (arquivo: PDFExterno) => void;
+}>(Native as any);
 
 export default {
   converterPDF: (uri: string, formato: "jpg" | "png") =>
@@ -41,4 +51,10 @@ export default {
 
   selecionarTXT: () =>
     Native.selecionarArquivo("text/plain", false),
+
+  receberPDFExterno: () =>
+    Native.receberPDFExterno(),
+
+  ouvirPDFExterno: (callback: (arquivo: PDFExterno) => void) =>
+    emitter.addListener("onPDFExterno", callback),
 };
