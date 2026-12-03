@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
 
   conteudo: {
     paddingHorizontal: 10,
-    paddingBottom: 0,
+    paddingBottom: 10,
     gap: 12,
   },
 

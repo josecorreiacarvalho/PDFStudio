@@ -14,7 +14,14 @@ import {
 } from "react-native";
 import PdfEngine from "../../modules/pdf-engine";
 import TelaPDF, { CardPDF } from "../../components/TelaPDF";
-import { imagensParaPDF, textoParaPDF } from "../../services/pdf";
+import {
+  imagensParaPDF,
+  textoParaPDF,
+  wordParaPDF,
+  excelParaPDF,
+  powerPointParaPDF,
+  pdfParaWord,
+} from "../../services/pdf";
 import { AlertaPDF as Alert } from "../../components/AlertaPDF";
 
 export default function Converter() {
@@ -49,6 +56,100 @@ export default function Converter() {
       const uri = await imagensParaPDF(
         resultado.assets.map((item) => item.uri),
       );
+
+      setProcessando(false);
+      await compartilhar(uri);
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+    async function converterExcel() {
+    if (processando) return;
+
+    try {
+      const resultado = await PdfEngine.selecionarExcel();
+
+      if (resultado.canceled) return;
+
+      setProcessando(true);
+
+      const uri = await excelParaPDF(
+        resultado.assets[0].uri,
+      );
+
+      setProcessando(false);
+      await compartilhar(uri);
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  async function converterPowerPoint() {
+    if (processando) return;
+
+    try {
+      const resultado = await PdfEngine.selecionarPowerPoint();
+
+      if (resultado.canceled) return;
+
+      setProcessando(true);
+
+      const uri = await powerPointParaPDF(
+        resultado.assets[0].uri,
+      );
+
+      setProcessando(false);
+      await compartilhar(uri);
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  async function converterPDFparaWord() {
+    if (processando) return;
+
+    try {
+      const resultado = await PdfEngine.selecionarPDF(false);
+
+      if (resultado.canceled) return;
+
+      setProcessando(true);
+
+      const uri = await pdfParaWord(
+        resultado.assets[0].uri,
+      );
+
+      setProcessando(false);
+
+      await compartilhar(
+        uri,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      );
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  async function converterWord() {
+    if (processando) return;
+
+    try {
+      const resultado = await PdfEngine.selecionarWord();
+
+      if (resultado.canceled) return;
+
+      setProcessando(true);
+
+      const uri = await wordParaPDF(resultado.assets[0].uri);
 
       setProcessando(false);
       await compartilhar(uri);
@@ -141,10 +242,6 @@ export default function Converter() {
     }
   }
 
-  function pendente() {
-    Alert.alert("Conversão", "Esta conversão ainda será implementada.");
-  }
-
   return (
     <TelaPDF
       titulo="Converter"
@@ -191,36 +288,36 @@ export default function Converter() {
         onPress={() => converterPDF("png")}
       />
 
-      <CardPDF
+           <CardPDF
         titulo="PDF para Word"
-        descricao="Módulo pendente"
+        descricao="Converter PDF em texto editável"
         icone="document-outline"
         cor="#2563EB"
-        onPress={pendente}
+        onPress={converterPDFparaWord}
       />
 
       <CardPDF
         titulo="Word para PDF"
-        descricao="Módulo pendente"
+        descricao="Converter documentos DOCX em PDF"
         icone="document-text-outline"
         cor="#2563EB"
-        onPress={pendente}
+        onPress={converterWord}
       />
 
       <CardPDF
         titulo="Excel para PDF"
-        descricao="Módulo pendente"
+        descricao="Converter planilhas em PDF"
         icone="grid-outline"
         cor="#059669"
-        onPress={pendente}
+        onPress={converterExcel}
       />
 
       <CardPDF
         titulo="PowerPoint para PDF"
-        descricao="Módulo pendente"
+        descricao="Converter textos dos slides em PDF"
         icone="easel-outline"
         cor="#EA580C"
-        onPress={pendente}
+        onPress={converterPowerPoint}
       />
 
       <Modal

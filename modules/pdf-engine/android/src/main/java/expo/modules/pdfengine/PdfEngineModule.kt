@@ -13,6 +13,9 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.net.Uri
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 
 class PdfEngineModule : Module() {
 
@@ -105,6 +108,49 @@ OnNewIntent { intent ->
         }
     }
 }
+
+            AsyncFunction("extrairTextoPDF") { uri: String ->
+
+            val context = appContext.reactContext
+                ?: throw IllegalStateException(
+                    "Contexto indisponível."
+                )
+
+            PDFBoxResourceLoader.init(context)
+
+            val input = context.contentResolver
+                .openInputStream(Uri.parse(uri))
+                ?: throw IllegalStateException(
+                    "Não foi possível abrir o PDF."
+                )
+
+            input.use { origem ->
+
+                PDDocument.load(origem).use { documento ->
+
+                    val extrator = PDFTextStripper()
+                    extrator.sortByPosition = true
+
+                    val paginas = mutableListOf<String>()
+
+                    for (i in 1..documento.numberOfPages) {
+                        extrator.startPage = i
+                        extrator.endPage = i
+
+                        paginas.add(
+                            extrator.getText(documento).trim()
+                        )
+                    }
+
+                    require(paginas.any { it.isNotBlank() }) {
+                        "Este PDF não contém texto extraível. Documentos digitalizados precisam de OCR."
+                    }
+
+                    paginas
+                }
+            }
+        }
+        
         AsyncFunction("converterPDF") { uri: String, formato: String ->
 
     val context = appContext.reactContext
@@ -275,7 +321,17 @@ OnNewIntent { intent ->
 
                             val extensao = nome.substringAfterLast(".", "").lowercase()
 
-                                require(extensao in listOf("pdf", "jpg", "jpeg", "png", "txt")) {
+                                require(extensao in listOf(
+                                        "pdf",
+                                        "jpg",
+                                        "jpeg",
+                                        "png",
+                                        "txt",
+                                        "docx",
+                                        "xls",
+                                        "xlsx",
+                                        "pptx"
+                                    )) {
                                     "Formato de arquivo não suportado."
                                 }
 

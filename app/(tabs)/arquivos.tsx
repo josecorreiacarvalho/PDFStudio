@@ -29,6 +29,15 @@ const CHAVE = "@pdfstudio_arquivos";
 export default function Arquivos() {
   const [arquivos, setArquivos] = useState<ArquivoPDF[]>([]);
   const router = useRouter();
+  const [alturaLista, setAlturaLista] = useState(0);
+
+  const espacoCard = 12;
+  const margemInferior = 10;
+  const alturaDisponivel = Math.max(0, alturaLista - margemInferior);
+  const quantidadeVisivel = Math.max(1, Math.floor((alturaDisponivel + espacoCard) / (104 + espacoCard)));
+  const alturaCard = alturaLista > 0
+    ? Math.max(104, (alturaDisponivel - (quantidadeVisivel - 1) * espacoCard) / quantidadeVisivel)
+    : 104;
 
   useEffect(() => {
     carregarArquivos();
@@ -86,9 +95,9 @@ export default function Arquivos() {
 
       await salvarArquivos([...novos, ...arquivos]);
     } catch (erro) {
-  console.error("Erro Archive:", erro);
-  Alert.alert("Erro", String(erro));
-}
+      console.error("Erro Archive:", erro);
+      Alert.alert("Erro", String(erro));
+    }
   }
 
   async function compartilhar(arquivo: ArquivoPDF) {
@@ -174,87 +183,105 @@ export default function Arquivos() {
             {arquivos.length === 1 ? "documento" : "documentos"}
           </Text>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.lista}
+          <View
+            style={styles.areaRolagem}
+            onLayout={(event) =>
+              setAlturaLista(event.nativeEvent.layout.height)
+            }
           >
-            {arquivos.length === 0 ? (
-              <View style={styles.vazio}>
-                <Ionicons name="documents-outline" size={65} color="#94A3B8" />
+            <ScrollView
+              style={styles.scroll}
+              snapToInterval={alturaCard + espacoCard}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              showsVerticalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={styles.lista}
+              contentInsetAdjustmentBehavior="never"
+              automaticallyAdjustContentInsets={false}
+            >
+              {arquivos.length === 0 ? (
+                <View style={styles.vazio}>
+                  <Ionicons
+                    name="documents-outline"
+                    size={65}
+                    color="#94A3B8"
+                  />
 
-                <Text style={styles.vazioTitulo}>
-                  Nenhum documento encontrado
-                </Text>
+                  <Text style={styles.vazioTitulo}>
+                    Nenhum documento encontrado
+                  </Text>
 
-                <Text style={styles.vazioTexto}>
-                  Adicione seus arquivos PDF para começar.
-                </Text>
-              </View>
-            ) : (
-              arquivos.map((arquivo) => (
-                <View key={arquivo.id} style={styles.card}>
-                  <Pressable
-                    style={styles.arquivo}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/leitor",
-                        params: {
-                          uri: arquivo.uri,
-                          nome: arquivo.nome,
-                        },
-                      })
-                    }
-                  >
-                    <View style={styles.iconePDF}>
-                      <Ionicons
-                        name="document-text"
-                        size={35}
-                        color="#DC2626"
-                      />
-                    </View>
-
-                    <View style={styles.informacoes}>
-                      <Text style={styles.nome} numberOfLines={2}>
-                        {arquivo.nome}
-                      </Text>
-
-                      <Text style={styles.detalhes}>
-                        {formatarTamanho(arquivo.tamanho)}
-                      </Text>
-
-                      <Text style={styles.detalhes}>
-                        {new Date(arquivo.data).toLocaleDateString("pt-BR")}
-                      </Text>
-                    </View>
-                  </Pressable>
-
-                  <View style={styles.acoes}>
-                    <Pressable
-                      style={styles.botaoAcao}
-                      onPress={() => compartilhar(arquivo)}
-                    >
-                      <Ionicons
-                        name="share-social-outline"
-                        size={23}
-                        color="#2563EB"
-                      />
-                    </Pressable>
-
-                    <Pressable
-                      style={styles.botaoAcao}
-                      onPress={() => remover(arquivo)}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={23}
-                        color="#DC2626"
-                      />
-                    </Pressable>
-                  </View>
+                  <Text style={styles.vazioTexto}>
+                    Adicione seus arquivos PDF para começar.
+                  </Text>
                 </View>
-              ))
-            )}
-          </ScrollView>
+              ) : (
+                arquivos.map((arquivo) => (
+                  <View key={arquivo.id} style={[styles.card, { height: alturaCard }]}>
+                    <Pressable
+                      style={styles.arquivo}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/leitor",
+                          params: {
+                            uri: arquivo.uri,
+                            nome: arquivo.nome,
+                          },
+                        })
+                      }
+                    >
+                      <View style={styles.iconePDF}>
+                        <Ionicons
+                          name="document-text"
+                          size={35}
+                          color="#DC2626"
+                        />
+                      </View>
+
+                      <View style={styles.informacoes}>
+                        <Text style={styles.nome} numberOfLines={2}>
+                          {arquivo.nome}
+                        </Text>
+
+                        <Text style={styles.detalhes}>
+                          {formatarTamanho(arquivo.tamanho)}
+                        </Text>
+
+                        <Text style={styles.detalhes}>
+                          {new Date(arquivo.data).toLocaleDateString("pt-BR")}
+                        </Text>
+                      </View>
+                    </Pressable>
+
+                    <View style={styles.acoes}>
+                      <Pressable
+                        style={styles.botaoAcao}
+                        onPress={() => compartilhar(arquivo)}
+                      >
+                        <Ionicons
+                          name="share-social-outline"
+                          size={23}
+                          color="#2563EB"
+                        />
+                      </Pressable>
+
+                      <Pressable
+                        style={styles.botaoAcao}
+                        onPress={() => remover(arquivo)}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={23}
+                          color="#DC2626"
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </View>
         </View>
       </SafeAreaView>
     </ImageBackground>
@@ -291,7 +318,23 @@ const styles = StyleSheet.create({
 
   conteudo: {
     flex: 1,
+    minHeight: 0,
+    overflow: "hidden",
     paddingHorizontal: 14,
+  },
+
+  areaRolagem: {
+    flex: 1,
+    minHeight: 0,
+    overflow: "hidden",
+  },
+
+  scroll: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
   },
 
   botaoAdicionar: {
@@ -321,7 +364,7 @@ const styles = StyleSheet.create({
   },
 
   lista: {
-    paddingBottom: 0,
+    paddingBottom: 10,
     gap: 12,
   },
 

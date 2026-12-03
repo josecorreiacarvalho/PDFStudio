@@ -9,12 +9,8 @@ import {
 } from "@expo-google-fonts/poppins";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
-import AlertaPDFProvider, {
-  AlertaPDF as Alert,
-} from "../components/AlertaPDF";
-import PdfEngine, {
-  type PDFExterno,
-} from "../modules/pdf-engine";
+import AlertaPDFProvider, { AlertaPDF as Alert } from "../components/AlertaPDF";
+import PdfEngine, { type PDFExterno } from "../modules/pdf-engine";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -50,7 +46,7 @@ export default function RootLayout() {
         return;
       }
 
-      router.push({
+      router.replace({
         pathname: "/leitor",
         params: {
           uri: arquivo.uri,
@@ -67,10 +63,7 @@ export default function RootLayout() {
       })
       .catch((falha) => {
         if (ativo) {
-          Alert.alert(
-            "Erro",
-            String(falha)
-          );
+          Alert.alert("Erro", String(falha));
         }
       });
 
@@ -98,6 +91,7 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="abrindo-pdf" options={{ animation: "none" }} />
 
         <Stack.Screen
           name="leitor"
