@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   },
 
   scroll: {
-    ...StyleSheet.absoluteFillObject,
+   ...StyleSheet.absoluteFill,
   },
 
   conteudo: {

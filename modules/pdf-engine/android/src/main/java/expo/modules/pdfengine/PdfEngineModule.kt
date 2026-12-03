@@ -8,6 +8,11 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.util.UUID
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import android.net.Uri
 
 class PdfEngineModule : Module() {
 
@@ -16,6 +21,93 @@ class PdfEngineModule : Module() {
 
     override fun definition() = ModuleDefinition {
         Name("PdfEngine")
+        AsyncFunction("converterPDF") { uri: String, formato: String ->
+
+    val context = appContext.reactContext
+        ?: throw IllegalStateException("Contexto indisponível.")
+
+    val png = formato.lowercase() == "png"
+    val extensao = if (png) "png" else "jpg"
+
+    val pasta = File(
+        context.cacheDir,
+        "PDFStudio/${UUID.randomUUID()}"
+    )
+
+    pasta.mkdirs()
+
+    val descriptor = context.contentResolver
+        .openFileDescriptor(Uri.parse(uri), "r")
+        ?: throw IllegalStateException("Não foi possível abrir o PDF.")
+
+    val arquivos = mutableListOf<String>()
+
+    PdfRenderer(descriptor).use { renderer ->
+
+        for (i in 0 until renderer.pageCount) {
+
+            renderer.openPage(i).use { pagina ->
+
+                val escala = minOf(
+                    2f,
+                    2400f / maxOf(pagina.width, pagina.height)
+                )
+
+                val largura = (pagina.width * escala)
+                    .toInt().coerceAtLeast(1)
+
+                val altura = (pagina.height * escala)
+                    .toInt().coerceAtLeast(1)
+
+                val bitmap = Bitmap.createBitmap(
+                    largura,
+                    altura,
+                    Bitmap.Config.ARGB_8888
+                )
+
+                try {
+                    bitmap.eraseColor(Color.WHITE)
+
+                    pagina.render(
+                        bitmap,
+                        null,
+                        null,
+                        PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
+                    )
+
+                    val destino = File(
+                        pasta,
+                        "Pagina-${i + 1}.$extensao"
+                    )
+
+                    destino.outputStream().use { saida ->
+                        val sucesso = bitmap.compress(
+                            if (png)
+                                Bitmap.CompressFormat.PNG
+                            else
+                                Bitmap.CompressFormat.JPEG,
+                            95,
+                            saida
+                        )
+
+                        check(sucesso) {
+                            "Erro ao converter página."
+                        }
+                    }
+
+                    arquivos.add(
+                        Uri.fromFile(destino).toString()
+                    )
+
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+    }
+
+    arquivos
+}
 
         AsyncFunction("selecionarPDF") { multiple: Boolean, promise: Promise ->
 

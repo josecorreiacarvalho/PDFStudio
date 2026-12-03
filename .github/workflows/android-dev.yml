@@ -15,6 +15,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Configurar Java
         uses: actions/setup-java@v4
@@ -27,8 +28,14 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Configurar cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Instalar dependências
         run: npm ci --legacy-peer-deps
+
+      - name: Verificar TypeScript
+        run: npx tsc --noEmit
 
       - name: Preparar Android
         run: npx expo prebuild --platform android --clean
@@ -39,7 +46,11 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug \
+            -PreactNativeArchitectures=arm64-v8a \
+            --max-workers=2 \
+            --no-daemon \
+            --stacktrace
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4

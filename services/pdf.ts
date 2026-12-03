@@ -307,3 +307,62 @@ export async function adicionarMarcaDagua(
 
   return salvarPDF(documento, "PDF-marca-dagua");
 }
+export async function comprimirPDF(uri: string) {
+  const original = await FileSystem.getInfoAsync(uri);
+
+  if (!original.exists) {
+    throw new Error("PDF não encontrado.");
+  }
+
+  const documento = await carregarPDF(uri);
+
+  const base64 = await documento.saveAsBase64({
+    useObjectStreams: true,
+    addDefaultPage: false,
+    updateFieldAppearances: false,
+  });
+
+  const pasta =
+    FileSystem.documentDirectory + "PDFStudio/";
+
+  await FileSystem.makeDirectoryAsync(pasta, {
+    intermediates: true,
+  });
+
+  const destino =
+    pasta + Date.now() + "-PDF-comprimido.pdf";
+
+  await FileSystem.writeAsStringAsync(destino, base64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+
+  const comprimido =
+    await FileSystem.getInfoAsync(destino);
+
+  if (!comprimido.exists) {
+    throw new Error("Não foi possível comprimir o PDF.");
+  }
+
+  const antes = original.size;
+  const depois = comprimido.size;
+
+  if (depois >= antes) {
+    await FileSystem.deleteAsync(destino, {
+      idempotent: true,
+    });
+
+    return {
+      uri,
+      antes,
+      depois: antes,
+      reducao: 0,
+    };
+  }
+
+  return {
+    uri: destino,
+    antes,
+    depois,
+    reducao: ((antes - depois) / antes) * 100,
+  };
+}

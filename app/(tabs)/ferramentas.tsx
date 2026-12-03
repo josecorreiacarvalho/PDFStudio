@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import * as DocumentPicker from "expo-document-picker";
+import PdfEngine from "../../modules/pdf-engine";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import {
@@ -14,9 +14,7 @@ import {
   View,
 } from "react-native";
 
-import TelaPDF, {
-  CardPDF,
-} from "../../components/TelaPDF";
+import TelaPDF, { CardPDF } from "../../components/TelaPDF";
 
 import {
   imagensParaPDF,
@@ -29,17 +27,22 @@ import {
   contarPaginas,
   reorganizarPaginas,
   adicionarMarcaDagua,
+  comprimirPDF,
 } from "../../services/pdf";
 
 import { degrees } from "pdf-lib";
 
-type Operacao = "extrair" | "dividir" | "excluir" | "reorganizar" | "marcaDagua";
+type Operacao =
+  | "extrair"
+  | "dividir"
+  | "excluir"
+  | "reorganizar"
+  | "marcaDagua";
 
 export default function Ferramentas() {
   const [processando, setProcessando] = useState(false);
   const [modal, setModal] = useState(false);
-  const [operacao, setOperacao] =
-    useState<Operacao>("extrair");
+  const [operacao, setOperacao] = useState<Operacao>("extrair");
 
   const [arquivo, setArquivo] = useState("");
   const [inicio, setInicio] = useState("1");
@@ -49,14 +52,11 @@ export default function Ferramentas() {
   const [ordem, setOrdem] = useState<number[]>([]);
   const [marcaDagua, setMarcaDagua] = useState("");
 
-  const [selecionadas, setSelecionadas] =
-    useState<number[]>([]);
+  const [selecionadas, setSelecionadas] = useState<number[]>([]);
 
-  const [resultados, setResultados] =
-    useState<string[]>([]);
+  const [resultados, setResultados] = useState<string[]>([]);
 
-  const [modalResultados, setModalResultados] =
-    useState(false);
+  const [modalResultados, setModalResultados] = useState(false);
 
   async function compartilhar(uri: string) {
     try {
@@ -74,11 +74,7 @@ export default function Ferramentas() {
   }
 
   async function selecionarPDF(multiple = false) {
-    return DocumentPicker.getDocumentAsync({
-      type: "application/pdf",
-      multiple,
-      copyToCacheDirectory: true,
-    });
+    return PdfEngine.selecionarPDF(multiple);
   }
 
   async function unir() {
@@ -90,18 +86,13 @@ export default function Ferramentas() {
       if (resultado.canceled) return;
 
       if (resultado.assets.length < 2) {
-        Alert.alert(
-          "Unir PDFs",
-          "Selecione pelo menos dois documentos."
-        );
+        Alert.alert("Unir PDFs", "Selecione pelo menos dois documentos.");
         return;
       }
 
       setProcessando(true);
 
-      const uri = await unirPDFs(
-        resultado.assets.map((item) => item.uri)
-      );
+      const uri = await unirPDFs(resultado.assets.map((item) => item.uri));
 
       setProcessando(false);
 
@@ -113,9 +104,7 @@ export default function Ferramentas() {
     }
   }
 
-  async function selecionarOperacao(
-    tipo: Operacao
-  ) {
+  async function selecionarOperacao(tipo: Operacao) {
     if (processando) return;
 
     try {
@@ -150,7 +139,7 @@ export default function Ferramentas() {
     setSelecionadas((atuais) =>
       atuais.includes(pagina)
         ? atuais.filter((item) => item !== pagina)
-        : [...atuais, pagina]
+        : [...atuais, pagina],
     );
   }
 
@@ -179,10 +168,7 @@ export default function Ferramentas() {
         ultima < primeira ||
         ultima > total
       ) {
-        Alert.alert(
-          "Aviso",
-          "Intervalo de páginas inválido."
-        );
+        Alert.alert("Aviso", "Intervalo de páginas inválido.");
         return;
       }
     }
@@ -193,28 +179,19 @@ export default function Ferramentas() {
         porArquivo < 1 ||
         porArquivo > total
       ) {
-        Alert.alert(
-          "Aviso",
-          "Quantidade de páginas inválida."
-        );
+        Alert.alert("Aviso", "Quantidade de páginas inválida.");
         return;
       }
     }
 
     if (operacao === "excluir") {
       if (selecionadas.length === 0) {
-        Alert.alert(
-          "Aviso",
-          "Selecione as páginas que deseja excluir."
-        );
+        Alert.alert("Aviso", "Selecione as páginas que deseja excluir.");
         return;
       }
 
       if (selecionadas.length >= total) {
-        Alert.alert(
-          "Aviso",
-          "Mantenha pelo menos uma página no PDF."
-        );
+        Alert.alert("Aviso", "Mantenha pelo menos uma página no PDF.");
         return;
       }
     }
@@ -241,21 +218,14 @@ export default function Ferramentas() {
       }
 
       if (operacao === "extrair") {
-        const uri = await extrairPaginas(
-          arquivo,
-          primeira,
-          ultima
-        );
+        const uri = await extrairPaginas(arquivo, primeira, ultima);
 
         setProcessando(false);
         await compartilhar(uri);
       }
 
       if (operacao === "dividir") {
-        const arquivos = await dividirPDF(
-          arquivo,
-          porArquivo
-        );
+        const arquivos = await dividirPDF(arquivo, porArquivo);
 
         setResultados(arquivos);
         setProcessando(false);
@@ -263,10 +233,7 @@ export default function Ferramentas() {
       }
 
       if (operacao === "excluir") {
-        const uri = await excluirPaginas(
-          arquivo,
-          selecionadas
-        );
+        const uri = await excluirPaginas(arquivo, selecionadas);
 
         setProcessando(false);
         await compartilhar(uri);
@@ -288,26 +255,67 @@ export default function Ferramentas() {
 
       setProcessando(true);
 
-      const documento = await carregarPDF(
-        resultado.assets[0].uri
-      );
+      const documento = await carregarPDF(resultado.assets[0].uri);
 
       documento.getPages().forEach((pagina) => {
-        pagina.setRotation(
-          degrees(
-            (pagina.getRotation().angle + 90) % 360
-          )
-        );
+        pagina.setRotation(degrees((pagina.getRotation().angle + 90) % 360));
       });
 
-      const uri = await salvarPDF(
-        documento,
-        "PDF-girado"
-      );
+      const uri = await salvarPDF(documento, "PDF-girado");
 
       setProcessando(false);
 
       await compartilhar(uri);
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  async function comprimir() {
+    if (processando) return;
+
+    try {
+      const resultado = await selecionarPDF();
+
+      if (resultado.canceled) return;
+
+      setProcessando(true);
+
+      const pdf = await comprimirPDF(resultado.assets[0].uri);
+
+      setProcessando(false);
+
+      if (pdf.reducao === 0) {
+        Alert.alert(
+          "Comprimir PDF",
+          "Não foi possível reduzir mais o tamanho deste PDF.",
+        );
+        return;
+      }
+
+      const formatar = (bytes: number) =>
+        bytes >= 1048576
+          ? `${(bytes / 1048576).toFixed(2)} MB`
+          : `${(bytes / 1024).toFixed(2)} KB`;
+
+      Alert.alert(
+        "PDF comprimido",
+        `Original: ${formatar(pdf.antes)}\n` +
+          `Comprimido: ${formatar(pdf.depois)}\n` +
+          `Redução: ${pdf.reducao.toFixed(1)}%`,
+        [
+          {
+            text: "Fechar",
+            style: "cancel",
+          },
+          {
+            text: "Salvar",
+            onPress: () => compartilhar(pdf.uri),
+          },
+        ],
+      );
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -320,7 +328,10 @@ export default function Ferramentas() {
     try {
       const permissao = await ImagePicker.requestCameraPermissionsAsync();
       if (!permissao.granted) {
-        Alert.alert("Câmera", "Permita o acesso à câmera nas configurações do Android.");
+        Alert.alert(
+          "Câmera",
+          "Permita o acesso à câmera nas configurações do Android.",
+        );
         return;
       }
       const resultado = await ImagePicker.launchCameraAsync({
@@ -330,7 +341,9 @@ export default function Ferramentas() {
       });
       if (resultado.canceled) return;
       setProcessando(true);
-      const uri = await imagensParaPDF(resultado.assets.map((item) => item.uri));
+      const uri = await imagensParaPDF(
+        resultado.assets.map((item) => item.uri),
+      );
       setProcessando(false);
       await compartilhar(uri);
     } catch (erro) {
@@ -341,10 +354,7 @@ export default function Ferramentas() {
   }
 
   function pendente() {
-    Alert.alert(
-      "Ferramenta",
-      "Esta ferramenta ainda será implementada."
-    );
+    Alert.alert("Ferramenta", "Esta ferramenta ainda será implementada.");
   }
 
   const tituloOperacao = {
@@ -395,10 +405,10 @@ export default function Ferramentas() {
 
       <CardPDF
         titulo="Comprimir PDF"
-        descricao="Implementação pendente"
+        descricao="Reduza o tamanho do documento"
         icone="contract-outline"
         cor="#7C3AED"
-        onPress={pendente}
+        onPress={comprimir}
       />
 
       <CardPDF
@@ -465,19 +475,13 @@ export default function Ferramentas() {
       >
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <Text style={styles.titulo}>
-              {tituloOperacao}
-            </Text>
+            <Text style={styles.titulo}>{tituloOperacao}</Text>
 
-            <Text style={styles.total}>
-              Total de páginas: {total}
-            </Text>
+            <Text style={styles.total}>Total de páginas: {total}</Text>
 
             {operacao === "extrair" && (
               <>
-                <Text style={styles.texto}>
-                  Página inicial
-                </Text>
+                <Text style={styles.texto}>Página inicial</Text>
 
                 <TextInput
                   value={inicio}
@@ -486,9 +490,7 @@ export default function Ferramentas() {
                   style={styles.input}
                 />
 
-                <Text style={styles.texto}>
-                  Página final
-                </Text>
+                <Text style={styles.texto}>Página final</Text>
 
                 <TextInput
                   value={fim}
@@ -501,9 +503,7 @@ export default function Ferramentas() {
 
             {operacao === "dividir" && (
               <>
-                <Text style={styles.texto}>
-                  Páginas por arquivo
-                </Text>
+                <Text style={styles.texto}>Páginas por arquivo</Text>
 
                 <TextInput
                   value={quantidade}
@@ -513,18 +513,14 @@ export default function Ferramentas() {
                 />
 
                 <Text style={styles.descricao}>
-                  Digite 1 para criar um PDF separado
-                  para cada página.
+                  Digite 1 para criar um PDF separado para cada página.
                 </Text>
 
                 {Number.isInteger(Number(quantidade)) &&
                   Number(quantidade) > 0 &&
                   Number(quantidade) <= total && (
                     <Text style={styles.total}>
-                      Arquivos gerados:{" "}
-                      {Math.ceil(
-                        total / Number(quantidade)
-                      )}
+                      Arquivos gerados: {Math.ceil(total / Number(quantidade))}
                     </Text>
                   )}
               </>
@@ -541,37 +537,31 @@ export default function Ferramentas() {
                   showsVerticalScrollIndicator={false}
                 >
                   <View style={styles.grade}>
-                    {Array.from(
-                      { length: total },
-                      (_, i) => i + 1
-                    ).map((pagina) => {
-                      const marcada =
-                        selecionadas.includes(pagina);
+                    {Array.from({ length: total }, (_, i) => i + 1).map(
+                      (pagina) => {
+                        const marcada = selecionadas.includes(pagina);
 
-                      return (
-                        <Pressable
-                          key={pagina}
-                          onPress={() =>
-                            alternarPagina(pagina)
-                          }
-                          style={[
-                            styles.pagina,
-                            marcada &&
-                              styles.paginaMarcada,
-                          ]}
-                        >
-                          <Text
+                        return (
+                          <Pressable
+                            key={pagina}
+                            onPress={() => alternarPagina(pagina)}
                             style={[
-                              styles.numeroPagina,
-                              marcada &&
-                                styles.numeroMarcado,
+                              styles.pagina,
+                              marcada && styles.paginaMarcada,
                             ]}
                           >
-                            {pagina}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                            <Text
+                              style={[
+                                styles.numeroPagina,
+                                marcada && styles.numeroMarcado,
+                              ]}
+                            >
+                              {pagina}
+                            </Text>
+                          </Pressable>
+                        );
+                      },
+                    )}
                   </View>
                 </ScrollView>
 
@@ -587,16 +577,34 @@ export default function Ferramentas() {
 
             {operacao === "reorganizar" && (
               <>
-                <Text style={styles.texto}>Use as setas para alterar a ordem.</Text>
+                <Text style={styles.texto}>
+                  Use as setas para alterar a ordem.
+                </Text>
                 <ScrollView style={styles.listaPaginas}>
                   {ordem.map((pagina, indice) => (
                     <View key={pagina} style={styles.linhaOrdem}>
                       <Text style={styles.texto}>Página {pagina}</Text>
                       <View style={styles.setas}>
-                        <Pressable style={[styles.seta, indice === 0 && { opacity: 0.35 }]} disabled={indice === 0} onPress={() => moverPagina(indice, -1)} accessibilityLabel="Mover página para cima">
+                        <Pressable
+                          style={[
+                            styles.seta,
+                            indice === 0 && { opacity: 0.35 },
+                          ]}
+                          disabled={indice === 0}
+                          onPress={() => moverPagina(indice, -1)}
+                          accessibilityLabel="Mover página para cima"
+                        >
                           <Text style={styles.setaTexto}>↑</Text>
                         </Pressable>
-                        <Pressable style={[styles.seta, indice === ordem.length - 1 && { opacity: 0.35 }]} disabled={indice === ordem.length - 1} onPress={() => moverPagina(indice, 1)} accessibilityLabel="Mover página para baixo">
+                        <Pressable
+                          style={[
+                            styles.seta,
+                            indice === ordem.length - 1 && { opacity: 0.35 },
+                          ]}
+                          disabled={indice === ordem.length - 1}
+                          onPress={() => moverPagina(indice, 1)}
+                          accessibilityLabel="Mover página para baixo"
+                        >
                           <Text style={styles.setaTexto}>↓</Text>
                         </Pressable>
                       </View>
@@ -609,8 +617,17 @@ export default function Ferramentas() {
             {operacao === "marcaDagua" && (
               <>
                 <Text style={styles.texto}>Texto da marca-d'água</Text>
-                <TextInput value={marcaDagua} onChangeText={setMarcaDagua} placeholder="Ex.: CONFIDENCIAL" placeholderTextColor="#94A3B8" style={styles.input} maxLength={100} />
-                <Text style={styles.descricao}>Aplicada diagonalmente em todas as páginas.</Text>
+                <TextInput
+                  value={marcaDagua}
+                  onChangeText={setMarcaDagua}
+                  placeholder="Ex.: CONFIDENCIAL"
+                  placeholderTextColor="#94A3B8"
+                  style={styles.input}
+                  maxLength={100}
+                />
+                <Text style={styles.descricao}>
+                  Aplicada diagonalmente em todas as páginas.
+                </Text>
               </>
             )}
 
@@ -619,23 +636,20 @@ export default function Ferramentas() {
                 style={styles.cancelar}
                 onPress={() => setModal(false)}
               >
-                <Text style={styles.texto}>
-                  Cancelar
-                </Text>
+                <Text style={styles.texto}>Cancelar</Text>
               </Pressable>
 
-              <Pressable
-                style={styles.botao}
-                onPress={executarOperacao}
-              >
+              <Pressable style={styles.botao} onPress={executarOperacao}>
                 <Text style={styles.botaoTexto}>
-                  {{
-                    extrair: "Extrair",
-                    dividir: "Dividir",
-                    excluir: "Excluir",
-                    reorganizar: "Salvar",
-                    marcaDagua: "Aplicar",
-                  }[operacao]}
+                  {
+                    {
+                      extrair: "Extrair",
+                      dividir: "Dividir",
+                      excluir: "Excluir",
+                      reorganizar: "Salvar",
+                      marcaDagua: "Aplicar",
+                    }[operacao]
+                  }
                 </Text>
               </Pressable>
             </View>
@@ -647,15 +661,11 @@ export default function Ferramentas() {
         visible={modalResultados}
         transparent
         animationType="fade"
-        onRequestClose={() =>
-          setModalResultados(false)
-        }
+        onRequestClose={() => setModalResultados(false)}
       >
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <Text style={styles.titulo}>
-              PDF dividido
-            </Text>
+            <Text style={styles.titulo}>PDF dividido</Text>
 
             <Text style={styles.total}>
               {resultados.length} arquivos criados
@@ -672,28 +682,20 @@ export default function Ferramentas() {
                   onPress={() => compartilhar(uri)}
                 >
                   <Text style={styles.resultadoNome}>
-                    {uri.split("/").pop()?.replace(
-                      /^\d+-/,
-                      ""
-                    ) ?? `Documento ${index + 1}.pdf`}
+                    {uri.split("/").pop()?.replace(/^\d+-/, "") ??
+                      `Documento ${index + 1}.pdf`}
                   </Text>
 
-                  <Text style={styles.compartilhar}>
-                    Salvar / Compartilhar
-                  </Text>
+                  <Text style={styles.compartilhar}>Salvar / Compartilhar</Text>
                 </Pressable>
               ))}
             </ScrollView>
 
             <Pressable
               style={styles.botao}
-              onPress={() =>
-                setModalResultados(false)
-              }
+              onPress={() => setModalResultados(false)}
             >
-              <Text style={styles.botaoTexto}>
-                Concluir
-              </Text>
+              <Text style={styles.botaoTexto}>Concluir</Text>
             </Pressable>
           </View>
         </View>
@@ -707,14 +709,9 @@ export default function Ferramentas() {
       >
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <ActivityIndicator
-              size="large"
-              color="#DC2626"
-            />
+            <ActivityIndicator size="large" color="#DC2626" />
 
-            <Text style={styles.titulo}>
-              Processando PDF...
-            </Text>
+            <Text style={styles.titulo}>Processando PDF...</Text>
           </View>
         </View>
       </Modal>

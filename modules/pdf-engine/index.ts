@@ -11,7 +11,12 @@ type Resultado =
   | { canceled: false; assets: PDFSelecionado[] };
 
 type PdfEngineModule = {
+    converterPDF(
+    uri: string,
+    formato: "jpg" | "png"
+  ): Promise<string[]>;
   selecionarPDF(multiple: boolean): Promise<Resultado>;
 };
+
 
 export default requireNativeModule<PdfEngineModule>("PdfEngine");

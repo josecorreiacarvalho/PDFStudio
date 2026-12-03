@@ -1,3 +1,4 @@
+
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
@@ -5,13 +6,17 @@ import { useState } from "react";
 import {
   Alert,
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+
+import PdfEngine from "../../modules/pdf-engine";
 
 import TelaPDF, {
   CardPDF,
@@ -27,14 +32,21 @@ export default function Converter() {
   const [modalTexto, setModalTexto] = useState(false);
   const [texto, setTexto] = useState("");
 
-  async function compartilhar(uri: string) {
+  const [modalResultados, setModalResultados] = useState(false);
+  const [resultados, setResultados] = useState<string[]>([]);
+  const [formato, setFormato] = useState<"jpg" | "png">("jpg");
+
+  async function compartilhar(
+    uri: string,
+    mimeType = "application/pdf"
+  ) {
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, {
-        mimeType: "application/pdf",
-        dialogTitle: "Salvar ou compartilhar PDF",
+        mimeType,
+        dialogTitle: "Salvar ou compartilhar arquivo",
       });
     } else {
-      Alert.alert("PDF criado", uri);
+      Alert.alert("Arquivo criado", uri);
     }
   }
 
@@ -57,6 +69,7 @@ export default function Converter() {
         resultado.assets.map((item) => item.uri)
       );
 
+      setProcessando(false);
       await compartilhar(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
@@ -85,6 +98,7 @@ export default function Converter() {
 
       const uri = await textoParaPDF(conteudo);
 
+      setProcessando(false);
       await compartilhar(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
@@ -102,8 +116,8 @@ export default function Converter() {
     try {
       const uri = await textoParaPDF(texto);
 
+      setProcessando(false);
       await compartilhar(uri);
-
       setTexto("");
     } catch (erro) {
       Alert.alert("Erro", String(erro));
@@ -112,10 +126,51 @@ export default function Converter() {
     }
   }
 
+  async function converterPDF(tipo: "jpg" | "png") {
+    if (processando) return;
+
+    try {
+      const resultado = await PdfEngine.selecionarPDF(false);
+
+      if (resultado.canceled) return;
+
+      setProcessando(true);
+
+      const imagens = await PdfEngine.converterPDF(
+        resultado.assets[0].uri,
+        tipo
+      );
+
+      if (!imagens.length) {
+        throw new Error("Nenhuma imagem foi gerada.");
+      }
+
+      setFormato(tipo);
+      setResultados(imagens);
+      setProcessando(false);
+      setModalResultados(true);
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  async function compartilharImagem(uri: string) {
+    try {
+      await compartilhar(
+        uri,
+        formato === "png" ? "image/png" : "image/jpeg"
+      );
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
+    }
+  }
+
   function pendente() {
     Alert.alert(
       "Conversão",
-      "Esta conversão ainda precisa do módulo nativo."
+      "Esta conversão ainda será implementada."
     );
   }
 
@@ -151,18 +206,18 @@ export default function Converter() {
 
       <CardPDF
         titulo="PDF para JPG"
-        descricao="Módulo pendente"
+        descricao="Transforme páginas em imagens JPG"
         icone="image-outline"
         cor="#D97706"
-        onPress={pendente}
+        onPress={() => converterPDF("jpg")}
       />
 
       <CardPDF
         titulo="PDF para PNG"
-        descricao="Módulo pendente"
+        descricao="Transforme páginas em imagens PNG"
         icone="image-outline"
         cor="#0891B2"
-        onPress={pendente}
+        onPress={() => converterPDF("png")}
       />
 
       <CardPDF
@@ -241,7 +296,69 @@ export default function Converter() {
         </View>
       </Modal>
 
-      <Modal visible={processando} transparent>
+      <Modal
+        visible={modalResultados}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalResultados(false)}
+      >
+        <View style={styles.overlay}>
+          <View style={styles.modal}>
+            <Text style={styles.titulo}>
+              Conversão concluída
+            </Text>
+
+            <Text style={styles.subtitulo}>
+              {resultados.length} imagem(ns) em {formato.toUpperCase()}
+            </Text>
+
+            <ScrollView
+              style={styles.listaResultados}
+              showsVerticalScrollIndicator={false}
+            >
+              {resultados.map((uri, index) => (
+                <Pressable
+                  key={uri}
+                  style={styles.resultado}
+                  onPress={() => compartilharImagem(uri)}
+                >
+                  <Image
+                    source={{ uri }}
+                    style={styles.miniatura}
+                    resizeMode="contain"
+                  />
+
+                  <View style={styles.resultadoInfo}>
+                    <Text style={styles.resultadoNome}>
+                      Página {index + 1}.{formato}
+                    </Text>
+
+                    <Text style={styles.compartilhar}>
+                      Salvar / Compartilhar
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Pressable
+              style={styles.concluir}
+              onPress={() => setModalResultados(false)}
+            >
+              <Text style={styles.botaoTexto}>
+                Concluir
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={processando}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {}}
+      >
         <View style={styles.overlay}>
           <View style={styles.modal}>
             <ActivityIndicator
@@ -268,16 +385,26 @@ const styles = StyleSheet.create({
   },
 
   modal: {
-    backgroundColor: "rgba(255,255,255,0.97)",
+    backgroundColor: "rgba(241,245,249,0.98)",
     borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.65)",
     padding: 20,
     gap: 16,
+    maxHeight: "85%",
   },
 
   titulo: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 17,
     color: "#1E293B",
+    textAlign: "center",
+  },
+
+  subtitulo: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 12,
+    color: "#64748B",
     textAlign: "center",
   },
 
@@ -290,6 +417,48 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
     fontFamily: "Poppins_400Regular",
     color: "#1E293B",
+    backgroundColor: "rgba(255,255,255,0.65)",
+  },
+
+  listaResultados: {
+    maxHeight: 380,
+    flexGrow: 0,
+  },
+
+  resultado: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(226,232,240,0.65)",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 16,
+    padding: 10,
+    gap: 12,
+    marginBottom: 8,
+  },
+
+  miniatura: {
+    width: 62,
+    height: 82,
+    borderRadius: 8,
+    backgroundColor: "#FFFFFF",
+  },
+
+  resultadoInfo: {
+    flex: 1,
+    gap: 5,
+  },
+
+  resultadoNome: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13,
+    color: "#1E293B",
+  },
+
+  compartilhar: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 11,
+    color: "#DC2626",
   },
 
   acoes: {
@@ -301,7 +470,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#E2E8F0",
   },
 
   cancelarTexto: {
@@ -312,6 +481,12 @@ const styles = StyleSheet.create({
 
   botao: {
     flex: 1,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: "#DC2626",
+  },
+
+  concluir: {
     padding: 12,
     borderRadius: 14,
     backgroundColor: "#DC2626",
