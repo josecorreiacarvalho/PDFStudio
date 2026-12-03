@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { Image, StyleSheet, Text, View } from "react-native";
+import { AlertaPDF as Alert } from "../../components/AlertaPDF";
 
 import TelaPDF from "../../components/TelaPDF";
 

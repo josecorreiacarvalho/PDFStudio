@@ -109,7 +109,7 @@ class PdfEngineModule : Module() {
     arquivos
 }
 
-        AsyncFunction("selecionarPDF") { multiple: Boolean, promise: Promise ->
+        AsyncFunction("selecionarArquivo") { tipo: String, multiple: Boolean, promise: Promise ->
 
             val activity = appContext.currentActivity
 
@@ -129,7 +129,7 @@ class PdfEngineModule : Module() {
                             "com.jcorreiacarvalho.archive.PICK_FILES"
                         ).apply {
                             setPackage("com.jcorreiacarvalho.archive")
-                            type = "application/pdf"
+                            type = tipo
                             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
                         }
 
@@ -189,10 +189,8 @@ class PdfEngineModule : Module() {
                                 }
                             }
 
-                            val destino = File(
-                                activity.cacheDir,
-                                "${UUID.randomUUID()}.pdf"
-                            )
+                            val extensao = nome.substringAfterLast(".", "")
+
 
                             val input = activity.contentResolver
                                 .openInputStream(uri)

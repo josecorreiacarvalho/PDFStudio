@@ -4,7 +4,6 @@ import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -13,9 +12,8 @@ import {
   TextInput,
   View,
 } from "react-native";
-
+import { AlertaPDF as Alert } from "../../components/AlertaPDF";
 import TelaPDF, { CardPDF } from "../../components/TelaPDF";
-
 import {
   imagensParaPDF,
   unirPDFs,
@@ -29,7 +27,6 @@ import {
   adicionarMarcaDagua,
   comprimirPDF,
 } from "../../services/pdf";
-
 import { degrees } from "pdf-lib";
 
 type Operacao =

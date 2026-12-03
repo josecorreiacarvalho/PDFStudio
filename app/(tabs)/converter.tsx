@@ -1,10 +1,7 @@
-
-import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 import { useState } from "react";
 import {
-  Alert,
   ActivityIndicator,
   Image,
   Modal,
@@ -15,17 +12,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-
 import PdfEngine from "../../modules/pdf-engine";
-
-import TelaPDF, {
-  CardPDF,
-} from "../../components/TelaPDF";
-
-import {
-  imagensParaPDF,
-  textoParaPDF,
-} from "../../services/pdf";
+import TelaPDF, { CardPDF } from "../../components/TelaPDF";
+import { imagensParaPDF, textoParaPDF } from "../../services/pdf";
+import { AlertaPDF as Alert } from "../../components/AlertaPDF";
 
 export default function Converter() {
   const [processando, setProcessando] = useState(false);
@@ -36,10 +26,7 @@ export default function Converter() {
   const [resultados, setResultados] = useState<string[]>([]);
   const [formato, setFormato] = useState<"jpg" | "png">("jpg");
 
-  async function compartilhar(
-    uri: string,
-    mimeType = "application/pdf"
-  ) {
+  async function compartilhar(uri: string, mimeType = "application/pdf") {
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, {
         mimeType,
@@ -54,19 +41,13 @@ export default function Converter() {
     if (processando) return;
 
     try {
-      const resultado =
-        await DocumentPicker.getDocumentAsync({
-          type: ["image/jpeg", "image/png"],
-          multiple: true,
-          copyToCacheDirectory: true,
-        });
-
+      const resultado = await PdfEngine.selecionarImagens(true);
       if (resultado.canceled) return;
 
       setProcessando(true);
 
       const uri = await imagensParaPDF(
-        resultado.assets.map((item) => item.uri)
+        resultado.assets.map((item) => item.uri),
       );
 
       setProcessando(false);
@@ -82,18 +63,14 @@ export default function Converter() {
     if (processando) return;
 
     try {
-      const resultado =
-        await DocumentPicker.getDocumentAsync({
-          type: "text/plain",
-          copyToCacheDirectory: true,
-        });
+      const resultado = await PdfEngine.selecionarTXT();
 
       if (resultado.canceled) return;
 
       setProcessando(true);
 
       const conteudo = await FileSystem.readAsStringAsync(
-        resultado.assets[0].uri
+        resultado.assets[0].uri,
       );
 
       const uri = await textoParaPDF(conteudo);
@@ -138,7 +115,7 @@ export default function Converter() {
 
       const imagens = await PdfEngine.converterPDF(
         resultado.assets[0].uri,
-        tipo
+        tipo,
       );
 
       if (!imagens.length) {
@@ -158,20 +135,14 @@ export default function Converter() {
 
   async function compartilharImagem(uri: string) {
     try {
-      await compartilhar(
-        uri,
-        formato === "png" ? "image/png" : "image/jpeg"
-      );
+      await compartilhar(uri, formato === "png" ? "image/png" : "image/jpeg");
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     }
   }
 
   function pendente() {
-    Alert.alert(
-      "Conversão",
-      "Esta conversão ainda será implementada."
-    );
+    Alert.alert("Conversão", "Esta conversão ainda será implementada.");
   }
 
   return (
@@ -260,9 +231,7 @@ export default function Converter() {
       >
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <Text style={styles.titulo}>
-              Texto para PDF
-            </Text>
+            <Text style={styles.titulo}>Texto para PDF</Text>
 
             <TextInput
               multiline
@@ -278,18 +247,11 @@ export default function Converter() {
                 style={styles.cancelar}
                 onPress={() => setModalTexto(false)}
               >
-                <Text style={styles.cancelarTexto}>
-                  Cancelar
-                </Text>
+                <Text style={styles.cancelarTexto}>Cancelar</Text>
               </Pressable>
 
-              <Pressable
-                style={styles.botao}
-                onPress={converterTextoDigitado}
-              >
-                <Text style={styles.botaoTexto}>
-                  Converter
-                </Text>
+              <Pressable style={styles.botao} onPress={converterTextoDigitado}>
+                <Text style={styles.botaoTexto}>Converter</Text>
               </Pressable>
             </View>
           </View>
@@ -304,9 +266,7 @@ export default function Converter() {
       >
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <Text style={styles.titulo}>
-              Conversão concluída
-            </Text>
+            <Text style={styles.titulo}>Conversão concluída</Text>
 
             <Text style={styles.subtitulo}>
               {resultados.length} imagem(ns) em {formato.toUpperCase()}
@@ -345,9 +305,7 @@ export default function Converter() {
               style={styles.concluir}
               onPress={() => setModalResultados(false)}
             >
-              <Text style={styles.botaoTexto}>
-                Concluir
-              </Text>
+              <Text style={styles.botaoTexto}>Concluir</Text>
             </Pressable>
           </View>
         </View>
@@ -361,14 +319,9 @@ export default function Converter() {
       >
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <ActivityIndicator
-              size="large"
-              color="#DC2626"
-            />
+            <ActivityIndicator size="large" color="#DC2626" />
 
-            <Text style={styles.titulo}>
-              Convertendo arquivo...
-            </Text>
+            <Text style={styles.titulo}>Convertendo arquivo...</Text>
           </View>
         </View>
       </Modal>

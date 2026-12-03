@@ -5,7 +5,6 @@ import * as Sharing from "expo-sharing";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
 } from "react-native";
 import Pdf from "react-native-pdf";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AlertaPDF as Alert } from "../components/AlertaPDF";
 
 export default function Leitor() {
   const router = useRouter();

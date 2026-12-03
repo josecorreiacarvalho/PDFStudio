@@ -9,6 +9,7 @@ import {
 } from "@expo-google-fonts/poppins";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+import AlertaPDFProvider from "../components/AlertaPDF";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -52,6 +53,8 @@ export default function RootLayout() {
           }}
         />
       </Stack>
+
+      <AlertaPDFProvider />
     </>
   );
 }

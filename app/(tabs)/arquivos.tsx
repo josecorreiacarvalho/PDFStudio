@@ -4,7 +4,6 @@ import * as Sharing from "expo-sharing";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import {
-  Alert,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as FileSystem from "expo-file-system/legacy";
+import { AlertaPDF as Alert } from "../../components/AlertaPDF";
 
 type ArquivoPDF = {
   id: string;
@@ -85,9 +85,10 @@ export default function Arquivos() {
       }
 
       await salvarArquivos([...novos, ...arquivos]);
-    } catch {
-      Alert.alert("Erro", "Não foi possível selecionar o PDF.");
-    }
+    } catch (erro) {
+  console.error("Erro Archive:", erro);
+  Alert.alert("Erro", String(erro));
+}
   }
 
   async function compartilhar(arquivo: ArquivoPDF) {
