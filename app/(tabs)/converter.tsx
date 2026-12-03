@@ -23,8 +23,11 @@ import {
   pdfParaWord,
 } from "../../services/pdf";
 import { AlertaPDF as Alert } from "../../components/AlertaPDF";
+import { useRouter } from "expo-router";
+import { salvarNaPastaDestino } from "../../services/armazenamento";
 
 export default function Converter() {
+  const router = useRouter();
   const [processando, setProcessando] = useState(false);
   const [modalTexto, setModalTexto] = useState(false);
   const [texto, setTexto] = useState("");
@@ -33,15 +36,97 @@ export default function Converter() {
   const [resultados, setResultados] = useState<string[]>([]);
   const [formato, setFormato] = useState<"jpg" | "png">("jpg");
 
-  async function compartilhar(uri: string, mimeType = "application/pdf") {
-    if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, {
-        mimeType,
-        dialogTitle: "Salvar ou compartilhar arquivo",
-      });
-    } else {
-      Alert.alert("Arquivo criado", uri);
+  async function compartilhar(
+    uri: string,
+    mimeType = "application/pdf"
+  ) {
+    try {
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType,
+          dialogTitle: "Compartilhar arquivo",
+        });
+      } else {
+        Alert.alert(
+          "Aviso",
+          "Compartilhamento indisponível."
+        );
+      }
+    } catch (erro) {
+      Alert.alert("Erro", String(erro));
     }
+  }
+
+  async function abrirArquivo(
+    uri: string,
+    mimeType: string,
+    nome: string
+  ) {
+    try {
+      if (mimeType === "application/pdf") {
+        router.push({
+          pathname: "/leitor",
+          params: { uri, nome },
+        });
+      } else {
+        await PdfEngine.abrirArquivo(uri, mimeType);
+      }
+    } catch (erro) {
+      Alert.alert("Erro ao abrir arquivo", String(erro));
+    }
+  }
+
+  async function salvarArquivo(
+    uri: string,
+    nome: string,
+    mimeType: string
+  ) {
+    try {
+      const resultado = await salvarNaPastaDestino(
+        uri,
+        nome,
+        mimeType
+      );
+
+      Alert.alert(
+        "Arquivo salvo",
+        `${resultado.nome}\n\nPasta: ${resultado.pasta}`,
+        [{ text: "OK" }]
+      );
+    } catch (erro) {
+      Alert.alert("Erro ao salvar", String(erro));
+    }
+  }
+
+  function exibirResultado(
+    uri: string,
+    mimeType = "application/pdf"
+  ) {
+    const nome = (uri.split("/").pop() || "Documento.pdf")
+      .replace(/^\d{13}-/, "");
+
+    Alert.alert(
+      "Conversão concluída",
+      `${nome}\n\nO que deseja fazer com o arquivo?`,
+      [
+        {
+          text: "Abrir arquivo",
+          onPress: () => abrirArquivo(uri, mimeType, nome),
+        },
+        {
+          text: "Salvar na pasta configurada",
+          onPress: () => salvarArquivo(uri, nome, mimeType),
+        },
+        {
+          text: "Compartilhar",
+          onPress: () => compartilhar(uri, mimeType),
+        },
+        {
+          text: "Fechar",
+          style: "cancel",
+        },
+      ]
+    );
   }
 
   async function converterImagens() {
@@ -58,7 +143,7 @@ export default function Converter() {
       );
 
       setProcessando(false);
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -66,7 +151,7 @@ export default function Converter() {
     }
   }
 
-    async function converterExcel() {
+  async function converterExcel() {
     if (processando) return;
 
     try {
@@ -81,7 +166,7 @@ export default function Converter() {
       );
 
       setProcessando(false);
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -104,7 +189,7 @@ export default function Converter() {
       );
 
       setProcessando(false);
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -128,7 +213,7 @@ export default function Converter() {
 
       setProcessando(false);
 
-      await compartilhar(
+      exibirResultado(
         uri,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       );
@@ -152,7 +237,7 @@ export default function Converter() {
       const uri = await wordParaPDF(resultado.assets[0].uri);
 
       setProcessando(false);
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -177,7 +262,7 @@ export default function Converter() {
       const uri = await textoParaPDF(conteudo);
 
       setProcessando(false);
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -195,7 +280,7 @@ export default function Converter() {
       const uri = await textoParaPDF(texto);
 
       setProcessando(false);
-      await compartilhar(uri);
+      exibirResultado(uri);
       setTexto("");
     } catch (erro) {
       Alert.alert("Erro", String(erro));
@@ -234,12 +319,8 @@ export default function Converter() {
     }
   }
 
-  async function compartilharImagem(uri: string) {
-    try {
-      await compartilhar(uri, formato === "png" ? "image/png" : "image/jpeg");
-    } catch (erro) {
-      Alert.alert("Erro", String(erro));
-    }
+  function compartilharImagem(uri: string) {
+    exibirResultado(uri, formato === "png" ? "image/png" : "image/jpeg");
   }
 
   return (
@@ -288,7 +369,7 @@ export default function Converter() {
         onPress={() => converterPDF("png")}
       />
 
-           <CardPDF
+      <CardPDF
         titulo="PDF para Word"
         descricao="Converter PDF em texto editável"
         icone="document-outline"
@@ -391,7 +472,7 @@ export default function Converter() {
                     </Text>
 
                     <Text style={styles.compartilhar}>
-                      Salvar / Compartilhar
+                      Opções do arquivo
                     </Text>
                   </View>
                 </Pressable>

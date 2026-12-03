@@ -13,6 +13,12 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.net.Uri
+import android.content.ContentValues
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.os.Build
+import android.os.Environment
+import androidx.core.content.FileProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -21,6 +27,8 @@ class PdfEngineModule : Module() {
 
     private var pending: Promise? = null
     private val requestCode = 7351
+    private var pendingPasta: Promise? = null
+    private val requestCodePasta = 7352
     private fun importarPDFExterno(intent: Intent): Map<String, Any>? {
     val uri = intent.data ?: return null
     val context = appContext.reactContext
@@ -77,6 +85,237 @@ class PdfEngineModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("PdfEngine")
         Events("onPDFExterno")
+        AsyncFunction("selecionarPasta") { promise: Promise ->
+
+    val activity = appContext.currentActivity
+
+    if (activity == null) {
+        promise.reject("ACTIVITY", "Tela indisponível.", null)
+        return@AsyncFunction
+    }
+
+    activity.runOnUiThread {
+        if (pendingPasta != null) {
+            promise.reject("BUSY", "Seletor já aberto.", null)
+        } else {
+            pendingPasta = promise
+
+            try {
+                val intent = Intent(
+                    Intent.ACTION_OPEN_DOCUMENT_TREE
+                ).apply {
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                    )
+                }
+
+                activity.startActivityForResult(
+                    intent,
+                    requestCodePasta
+                )
+
+            } catch (e: Exception) {
+                pendingPasta = null
+                promise.reject("PASTA", e.message, e)
+            }
+        }
+    }
+}
+
+AsyncFunction("criarPasta") { pastaUri: String, nome: String ->
+
+    val context = appContext.reactContext
+        ?: throw IllegalStateException("Contexto indisponível.")
+
+    val nomePasta = nome.trim()
+
+    require(
+        nomePasta.isNotEmpty() &&
+        nomePasta != "." &&
+        nomePasta != ".." &&
+        !nomePasta.contains("/") &&
+        !nomePasta.contains("\\")
+    ) {
+        "Nome de pasta inválido."
+    }
+
+    val treeUri = Uri.parse(pastaUri)
+
+    val documento = DocumentsContract.buildDocumentUriUsingTree(
+        treeUri,
+        DocumentsContract.getTreeDocumentId(treeUri)
+    )
+
+    val criada = DocumentsContract.createDocument(
+        context.contentResolver,
+        documento,
+        DocumentsContract.Document.MIME_TYPE_DIR,
+        nomePasta
+    ) ?: throw IllegalStateException(
+        "Não foi possível criar a pasta."
+    )
+
+    mapOf(
+        "uri" to criada.toString(),
+        "nome" to nomePasta
+    )
+}
+
+AsyncFunction("salvarArquivo") {
+    uri: String,
+    pastaUri: String,
+    nome: String,
+    mimeType: String ->
+
+    val context = appContext.reactContext
+        ?: throw IllegalStateException("Contexto indisponível.")
+
+    val resolver = context.contentResolver
+    val origem = Uri.parse(uri)
+    val nomeArquivo = nome.trim()
+
+    require(
+        nomeArquivo.isNotEmpty() &&
+        nomeArquivo != "." &&
+        nomeArquivo != ".." &&
+        !nomeArquivo.contains("/") &&
+        !nomeArquivo.contains("\\")
+    ) {
+        "Nome de arquivo inválido."
+    }
+
+    val pastaPadrao = pastaUri == "Download/PDFStudio"
+
+    val destino = if (pastaPadrao) {
+
+        require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "Selecione uma pasta nos Ajustes."
+        }
+
+        val valores = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, nomeArquivo)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                "${Environment.DIRECTORY_DOWNLOADS}/PDFStudio/"
+            )
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+
+        resolver.insert(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            valores
+        )
+
+    } else {
+
+        val treeUri = Uri.parse(pastaUri)
+
+        val documento = if (
+            DocumentsContract.isDocumentUri(context, treeUri)
+        ) {
+            treeUri
+        } else {
+            DocumentsContract.buildDocumentUriUsingTree(
+                treeUri,
+                DocumentsContract.getTreeDocumentId(treeUri)
+            )
+        }
+
+        DocumentsContract.createDocument(
+            resolver,
+            documento,
+            mimeType,
+            nomeArquivo
+        )
+
+    } ?: throw IllegalStateException(
+        "Não foi possível criar o arquivo."
+    )
+
+    try {
+        val entrada = resolver.openInputStream(origem)
+            ?: throw IllegalStateException(
+                "Arquivo de origem indisponível."
+            )
+
+        entrada.use { input ->
+            val saida = resolver.openOutputStream(destino)
+                ?: throw IllegalStateException(
+                    "Não foi possível gravar o arquivo."
+                )
+
+            saida.use { output ->
+                input.copyTo(output)
+            }
+        }
+
+        if (pastaPadrao) {
+            val valores = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+
+            resolver.update(destino, valores, null, null)
+        }
+
+        destino.toString()
+
+    } catch (e: Exception) {
+        runCatching {
+            if (pastaPadrao) {
+                resolver.delete(destino, null, null)
+            } else {
+                DocumentsContract.deleteDocument(resolver, destino)
+            }
+        }
+
+        throw e
+    }
+}
+
+AsyncFunction("abrirArquivo") { uri: String, mimeType: String ->
+
+    val context = appContext.reactContext
+        ?: throw IllegalStateException("Contexto indisponível.")
+
+    val origem = Uri.parse(uri)
+
+    val endereco = if (origem.scheme == "file") {
+
+        val arquivo = File(
+            origem.path ?: throw IllegalArgumentException(
+                "Arquivo inválido."
+            )
+        )
+
+        require(arquivo.exists()) {
+            "Arquivo não encontrado."
+        }
+
+        FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.pdfstudio.files",
+            arquivo
+        )
+
+    } else {
+        origem
+    }
+
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(endereco, mimeType)
+
+        addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_ACTIVITY_NEW_TASK
+        )
+    }
+
+    context.startActivity(intent)
+}
 
 AsyncFunction("receberPDFExterno") {
     val activity = appContext.currentActivity
@@ -278,6 +517,45 @@ OnNewIntent { intent ->
         }
 
         OnActivityResult { activity, result ->
+        if (result.requestCode == requestCodePasta) {
+
+    val promise = pendingPasta
+    pendingPasta = null
+
+    val uri = result.data?.data
+
+    if (result.resultCode != Activity.RESULT_OK || uri == null) {
+        promise?.resolve(mapOf("canceled" to true))
+    } else {
+        try {
+            val flags = (result.data?.flags ?: 0) and (
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+
+            activity.contentResolver
+                .takePersistableUriPermission(uri, flags)
+
+            val nome = DocumentsContract
+                .getTreeDocumentId(uri)
+                .substringAfter(":")
+                .ifBlank { "Armazenamento" }
+
+            promise?.resolve(
+                mapOf(
+                    "canceled" to false,
+                    "pasta" to mapOf(
+                        "uri" to uri.toString(),
+                        "nome" to nome
+                    )
+                )
+            )
+
+        } catch (e: Exception) {
+            promise?.reject("PASTA", e.message, e)
+        }
+    }
+}
 
             if (result.requestCode == requestCode) {
                 val promise = pending

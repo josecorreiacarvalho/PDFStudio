@@ -1,7 +1,9 @@
 import * as ImagePicker from "expo-image-picker";
 import PdfEngine from "../../modules/pdf-engine";
 import * as Sharing from "expo-sharing";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { salvarNaPastaDestino } from "../../services/armazenamento";
 import {
   ActivityIndicator,
   Modal,
@@ -37,6 +39,8 @@ type Operacao =
   | "marcaDagua";
 
 export default function Ferramentas() {
+  const router = useRouter();
+  const retornarResultados = useRef(false);
   const [processando, setProcessando] = useState(false);
   const [modal, setModal] = useState(false);
   const [operacao, setOperacao] = useState<Operacao>("extrair");
@@ -55,19 +59,72 @@ export default function Ferramentas() {
 
   const [modalResultados, setModalResultados] = useState(false);
 
+  useFocusEffect(useCallback(() => {
+    if (retornarResultados.current) {
+      retornarResultados.current = false;
+      setModalResultados(true);
+    }
+  }, []));
+
   async function compartilhar(uri: string) {
     try {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
           mimeType: "application/pdf",
-          dialogTitle: "Salvar ou compartilhar PDF",
+          dialogTitle: "Compartilhar PDF",
         });
       } else {
-        Alert.alert("PDF criado", uri);
+        Alert.alert("Aviso", "Compartilhamento indisponível.");
       }
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     }
+  }
+
+  async function salvarArquivo(uri: string, nome: string, voltar?: () => void) {
+    try {
+      const resultado = await salvarNaPastaDestino(uri, nome, "application/pdf");
+      Alert.alert("Arquivo salvo", `${resultado.nome}\n\nPasta: ${resultado.pasta}`, [{ text: "OK", onPress: voltar }]);
+    } catch (erro) {
+      Alert.alert("Erro ao salvar", String(erro), [{ text: "OK", onPress: voltar }]);
+    }
+  }
+
+  function exibirResultado(
+    uri: string,
+    titulo = "PDF criado",
+    detalhes = "",
+    voltar?: () => void
+  ) {
+    const nome = (uri.split("/").pop() || "Documento.pdf")
+      .replace(/^\d{13}-/, "");
+
+    Alert.alert(
+      titulo,
+      `${nome}\n\n${detalhes ? detalhes + "\n\n" : ""}O que deseja fazer com o arquivo?`,
+      [
+        {
+          text: "Abrir arquivo",
+          onPress: () => {
+            retornarResultados.current = !!voltar;
+            router.push({ pathname: "/leitor", params: { uri, nome } });
+          },
+        },
+        {
+          text: "Salvar na pasta configurada",
+          onPress: () => salvarArquivo(uri, nome, voltar),
+        },
+        {
+          text: "Compartilhar",
+          onPress: async () => { await compartilhar(uri); voltar?.(); },
+        },
+        {
+          text: "Fechar",
+          style: "cancel",
+          onPress: voltar,
+        },
+      ]
+    );
   }
 
   async function selecionarPDF(multiple = false) {
@@ -93,7 +150,7 @@ export default function Ferramentas() {
 
       setProcessando(false);
 
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -205,20 +262,20 @@ export default function Ferramentas() {
       if (operacao === "reorganizar") {
         const uri = await reorganizarPaginas(arquivo, ordem);
         setProcessando(false);
-        await compartilhar(uri);
+        exibirResultado(uri);
       }
 
       if (operacao === "marcaDagua") {
         const uri = await adicionarMarcaDagua(arquivo, marcaDagua.trim());
         setProcessando(false);
-        await compartilhar(uri);
+        exibirResultado(uri);
       }
 
       if (operacao === "extrair") {
         const uri = await extrairPaginas(arquivo, primeira, ultima);
 
         setProcessando(false);
-        await compartilhar(uri);
+        exibirResultado(uri);
       }
 
       if (operacao === "dividir") {
@@ -233,7 +290,7 @@ export default function Ferramentas() {
         const uri = await excluirPaginas(arquivo, selecionadas);
 
         setProcessando(false);
-        await compartilhar(uri);
+        exibirResultado(uri);
       }
     } catch (erro) {
       Alert.alert("Erro", String(erro));
@@ -262,7 +319,7 @@ export default function Ferramentas() {
 
       setProcessando(false);
 
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -297,21 +354,12 @@ export default function Ferramentas() {
           ? `${(bytes / 1048576).toFixed(2)} MB`
           : `${(bytes / 1024).toFixed(2)} KB`;
 
-      Alert.alert(
+      exibirResultado(
+        pdf.uri,
         "PDF comprimido",
         `Original: ${formatar(pdf.antes)}\n` +
           `Comprimido: ${formatar(pdf.depois)}\n` +
-          `Redução: ${pdf.reducao.toFixed(1)}%`,
-        [
-          {
-            text: "Fechar",
-            style: "cancel",
-          },
-          {
-            text: "Salvar",
-            onPress: () => compartilhar(pdf.uri),
-          },
-        ],
+          `Redução: ${pdf.reducao.toFixed(1)}%`
       );
     } catch (erro) {
       Alert.alert("Erro", String(erro));
@@ -342,7 +390,7 @@ export default function Ferramentas() {
         resultado.assets.map((item) => item.uri),
       );
       setProcessando(false);
-      await compartilhar(uri);
+      exibirResultado(uri);
     } catch (erro) {
       Alert.alert("Erro", String(erro));
     } finally {
@@ -676,14 +724,17 @@ export default function Ferramentas() {
                 <Pressable
                   key={uri}
                   style={styles.resultado}
-                  onPress={() => compartilhar(uri)}
+                  onPress={() => {
+                    setModalResultados(false);
+                    exibirResultado(uri, "PDF dividido", "", () => setModalResultados(true));
+                  }}
                 >
                   <Text style={styles.resultadoNome}>
                     {uri.split("/").pop()?.replace(/^\d+-/, "") ??
                       `Documento ${index + 1}.pdf`}
                   </Text>
 
-                  <Text style={styles.compartilhar}>Salvar / Compartilhar</Text>
+                  <Text style={styles.compartilhar}>Opções do arquivo</Text>
                 </Pressable>
               ))}
             </ScrollView>
