@@ -474,10 +474,10 @@ export default function Ferramentas() {
 
       <CardPDF
         titulo="Assinar PDF"
-        descricao="Implementação pendente"
+        descricao="Desenhe ou importe sua assinatura"
         icone="pencil-outline"
         cor="#475569"
-        onPress={pendente}
+        onPress={() => router.push("/assinar")}
       />
 
       <CardPDF

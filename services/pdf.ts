@@ -687,3 +687,87 @@ export async function pdfParaWord(uri: string) {
 
   return destino;
 }
+export async function assinarPDF(
+  uri: string,
+  assinatura: string,
+  numeroPagina: number,
+  x: number,
+  y: number,
+  largura: number
+) {
+  const documento = await carregarPDF(uri);
+
+  if (
+    !Number.isInteger(numeroPagina) ||
+    numeroPagina < 1 ||
+    numeroPagina > documento.getPageCount()
+  ) {
+    throw new Error("Página inválida.");
+  }
+
+  const base64 = assinatura.startsWith("data:")
+    ? assinatura.split(",")[1]
+    : await FileSystem.readAsStringAsync(assinatura, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+  const imagem = base64.startsWith("iVBOR")
+    ? await documento.embedPng(base64)
+    : await documento.embedJpg(base64);
+
+  const pagina = documento.getPage(numeroPagina - 1);
+  const caixa = pagina.getCropBox();
+  const rotacao = ((pagina.getRotation().angle % 360) + 360) % 360;
+  const invertida = rotacao === 90 || rotacao === 270;
+  const tamanho = {
+    width: invertida ? caixa.height : caixa.width,
+    height: invertida ? caixa.width : caixa.height,
+  };
+
+  if (
+    ![x, y, largura].every(Number.isFinite) ||
+    largura <= 0
+  ) {
+    throw new Error("Posição ou tamanho inválido.");
+  }
+
+  const proporcao = imagem.height / imagem.width;
+
+  const larguraFinal = Math.min(
+    largura,
+    tamanho.width,
+    tamanho.height / proporcao
+  );
+
+  const alturaFinal = larguraFinal * proporcao;
+
+  const posicaoX = Math.max(
+    0,
+    Math.min(x, tamanho.width - larguraFinal)
+  );
+
+  const py = Math.max(0, Math.min(y, tamanho.height - alturaFinal));
+  let pxFinal = posicaoX;
+  let pyFinal = caixa.height - py - alturaFinal;
+
+  if (rotacao === 90) {
+    pxFinal = py + alturaFinal;
+    pyFinal = posicaoX;
+  } else if (rotacao === 180) {
+    pxFinal = caixa.width - posicaoX;
+    pyFinal = py + alturaFinal;
+  } else if (rotacao === 270) {
+    pxFinal = caixa.width - py - alturaFinal;
+    pyFinal = caixa.height - posicaoX;
+  }
+
+  pagina.drawImage(imagem, {
+    x: caixa.x + pxFinal,
+    y: caixa.y + pyFinal,
+    width: larguraFinal,
+    height: alturaFinal,
+    rotate: degrees(rotacao),
+  });
+
+  return salvarPDF(documento, "PDF-assinado");
+}

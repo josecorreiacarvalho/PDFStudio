@@ -31,6 +31,12 @@ type TipoArquivo =
 export type PDFExterno = PDFSelecionado | { erro: string };
 
 type PdfEngineModule = {
+  renderizarPagina(uri: string, numero: number): Promise<{
+  uri: string;
+  largura: number;
+  altura: number;
+  total: number;
+}>;
   converterPDF(uri: string, formato: "jpg" | "png"): Promise<string[]>;
 
   extrairTextoPDF(uri: string): Promise<string[]>;
@@ -69,6 +75,8 @@ const emitter = new EventEmitter<{
 }>(Native as any);
 
 export default {
+  renderizarPagina: (uri: string, numero: number) =>
+  Native.renderizarPagina(uri, numero),
   converterPDF: (uri: string, formato: "jpg" | "png") =>
     Native.converterPDF(uri, formato),
 

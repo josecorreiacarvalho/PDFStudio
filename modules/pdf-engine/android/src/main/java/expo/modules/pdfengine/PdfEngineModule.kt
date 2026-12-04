@@ -390,6 +390,82 @@ OnNewIntent { intent ->
             }
         }
         
+AsyncFunction("renderizarPagina") { uri: String, numero: Int ->
+
+    val context = appContext.reactContext
+        ?: throw IllegalStateException("Contexto indisponível.")
+
+    val descriptor = context.contentResolver
+        .openFileDescriptor(Uri.parse(uri), "r")
+        ?: throw IllegalStateException("Não foi possível abrir o PDF.")
+
+    PdfRenderer(descriptor).use { renderer ->
+
+        require(numero in 1..renderer.pageCount) {
+            "Página inválida."
+        }
+
+        renderer.openPage(numero - 1).use { pagina ->
+
+            val escala = minOf(
+                2f,
+                1800f / maxOf(pagina.width, pagina.height)
+            )
+
+            val bitmap = Bitmap.createBitmap(
+                (pagina.width * escala).toInt().coerceAtLeast(1),
+                (pagina.height * escala).toInt().coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888
+            )
+
+            try {
+                bitmap.eraseColor(Color.WHITE)
+
+                pagina.render(
+                    bitmap,
+                    null,
+                    null,
+                    PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
+                )
+
+                val pasta = File(
+                    context.cacheDir,
+                    "PDFStudio/Assinaturas"
+                )
+
+                pasta.mkdirs()
+
+                val destino = File(
+                    pasta,
+                    "${UUID.randomUUID()}.png"
+                )
+
+                destino.outputStream().use { saida ->
+                    check(
+                        bitmap.compress(
+                            Bitmap.CompressFormat.PNG,
+                            100,
+                            saida
+                        )
+                    ) {
+                        "Erro ao renderizar página."
+                    }
+                }
+
+                mapOf(
+                    "uri" to Uri.fromFile(destino).toString(),
+                    "largura" to pagina.width,
+                    "altura" to pagina.height,
+                    "total" to renderer.pageCount
+                )
+
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+}
+
         AsyncFunction("converterPDF") { uri: String, formato: String ->
 
     val context = appContext.reactContext
