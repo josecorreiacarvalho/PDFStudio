@@ -85,6 +85,14 @@ class PdfEngineModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("PdfEngine")
         Events("onPDFExterno")
+        AsyncFunction("fecharPDFExterno") {
+    val activity = appContext.currentActivity
+        ?: throw IllegalStateException("Tela indisponível.")
+
+    activity.runOnUiThread {
+        activity.finish()
+    }
+}
         AsyncFunction("selecionarPasta") { promise: Promise ->
 
     val activity = appContext.currentActivity

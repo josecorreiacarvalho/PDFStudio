@@ -31,38 +31,26 @@ type TipoArquivo =
 export type PDFExterno = PDFSelecionado | { erro: string };
 
 type PdfEngineModule = {
-  converterPDF(
-    uri: string,
-    formato: "jpg" | "png"
-  ): Promise<string[]>;
+  converterPDF(uri: string, formato: "jpg" | "png"): Promise<string[]>;
 
   extrairTextoPDF(uri: string): Promise<string[]>;
 
-  selecionarArquivo(
-    tipo: TipoArquivo,
-    multiple: boolean
-  ): Promise<Resultado>;
+  selecionarArquivo(tipo: TipoArquivo, multiple: boolean): Promise<Resultado>;
 
   receberPDFExterno(): Promise<PDFSelecionado | null>;
-
+  fecharPDFExterno(): Promise<void>;
   selecionarPasta(): Promise<ResultadoPasta>;
 
-  criarPasta(
-    pastaUri: string,
-    nome: string
-  ): Promise<PastaSelecionada>;
+  criarPasta(pastaUri: string, nome: string): Promise<PastaSelecionada>;
 
   salvarArquivo(
     uri: string,
     pastaUri: string,
     nome: string,
-    mimeType: string
+    mimeType: string,
   ): Promise<string>;
 
-  abrirArquivo(
-    uri: string,
-    mimeType: string
-  ): Promise<void>;
+  abrirArquivo(uri: string, mimeType: string): Promise<void>;
 };
 
 const Native = requireNativeModule<PdfEngineModule>("PdfEngine");
@@ -75,8 +63,7 @@ export default {
   converterPDF: (uri: string, formato: "jpg" | "png") =>
     Native.converterPDF(uri, formato),
 
-  extrairTextoPDF: (uri: string) =>
-    Native.extrairTextoPDF(uri),
+  extrairTextoPDF: (uri: string) => Native.extrairTextoPDF(uri),
 
   selecionarPDF: (multiple: boolean) =>
     Native.selecionarArquivo("application/pdf", multiple),
@@ -84,41 +71,36 @@ export default {
   selecionarImagens: (multiple: boolean) =>
     Native.selecionarArquivo("image/*", multiple),
 
-  selecionarTXT: () =>
-    Native.selecionarArquivo("text/plain", false),
+  selecionarTXT: () => Native.selecionarArquivo("text/plain", false),
 
   selecionarWord: () =>
     Native.selecionarArquivo(
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      false
+      false,
     ),
 
   selecionarExcel: () =>
     Native.selecionarArquivo(
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      false
+      false,
     ),
 
   selecionarExcelAntigo: () =>
-    Native.selecionarArquivo(
-      "application/vnd.ms-excel",
-      false
-    ),
+    Native.selecionarArquivo("application/vnd.ms-excel", false),
 
   selecionarPowerPoint: () =>
     Native.selecionarArquivo(
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      false
+      false,
     ),
 
-  receberPDFExterno: () =>
-    Native.receberPDFExterno(),
+  receberPDFExterno: () => Native.receberPDFExterno(),
+  fecharPDFExterno: () => Native.fecharPDFExterno(),
 
   ouvirPDFExterno: (callback: (arquivo: PDFExterno) => void) =>
     emitter.addListener("onPDFExterno", callback),
 
-  selecionarPasta: () =>
-    Native.selecionarPasta(),
+  selecionarPasta: () => Native.selecionarPasta(),
 
   criarPasta: (pastaUri: string, nome: string) =>
     Native.criarPasta(pastaUri, nome),
@@ -127,9 +109,8 @@ export default {
     uri: string,
     pastaUri: string,
     nome: string,
-    mimeType: string
-  ) =>
-    Native.salvarArquivo(uri, pastaUri, nome, mimeType),
+    mimeType: string,
+  ) => Native.salvarArquivo(uri, pastaUri, nome, mimeType),
 
   abrirArquivo: (uri: string, mimeType: string) =>
     Native.abrirArquivo(uri, mimeType),

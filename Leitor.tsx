@@ -12,10 +12,22 @@ import {
 import Pdf from "react-native-pdf";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlertaPDF as Alert } from "./components/AlertaPDF";
+import { usePDFTheme, type Cores } from "./theme";
 
-type LeitorProps = { uri: string; nome: string; onVoltar: () => void };
+type LeitorProps = {
+  uri: string;
+  nome: string;
+  onVoltar: () => void;
+};
 
-export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
+export default function Leitor({
+  uri,
+  nome,
+  onVoltar,
+}: LeitorProps) {
+  const { colors } = usePDFTheme();
+  const styles = criarEstilos(colors);
+
   const [pagina, setPagina] = useState(1);
   const [total, setTotal] = useState(0);
   const [pronto, setPronto] = useState(false);
@@ -80,7 +92,7 @@ export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
           <Ionicons
             name="arrow-back"
             size={25}
-            color="#1E293B"
+            color={colors.text}
           />
         </Pressable>
 
@@ -95,7 +107,7 @@ export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
           <Ionicons
             name="share-social-outline"
             size={24}
-            color="#DC2626"
+            color={colors.accent}
           />
         </Pressable>
       </View>
@@ -106,7 +118,7 @@ export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
             <Ionicons
               name="alert-circle-outline"
               size={45}
-              color="#DC2626"
+              color={colors.danger}
             />
 
             <Text style={styles.erro}>
@@ -145,7 +157,7 @@ export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
         ) : (
           <ActivityIndicator
             size="large"
-            color="#DC2626"
+            color={colors.accent}
           />
         )}
       </View>
@@ -161,7 +173,11 @@ export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
           <Ionicons
             name="chevron-back"
             size={26}
-            color={pagina <= 1 ? "#CBD5E1" : "#DC2626"}
+            color={
+              pagina <= 1
+                ? colors.inactive
+                : colors.accent
+            }
           />
         </Pressable>
 
@@ -183,8 +199,8 @@ export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
             size={26}
             color={
               !total || pagina >= total
-                ? "#CBD5E1"
-                : "#DC2626"
+                ? colors.inactive
+                : colors.accent
             }
           />
         </Pressable>
@@ -193,73 +209,75 @@ export default function Leitor({ uri, nome, onVoltar }: LeitorProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
+function criarEstilos(colors: Cores) {
+  return StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
 
-  cabecalho: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
-  },
+    cabecalho: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      gap: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
 
-  botao: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    botao: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: colors.button,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  nome: {
-    flex: 1,
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
-    color: "#1E293B",
-  },
+    nome: {
+      flex: 1,
+      fontFamily: "Poppins_600SemiBold",
+      fontSize: 14,
+      color: colors.text,
+    },
 
-  leitor: {
-    flex: 1,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-  },
+    leitor: {
+      flex: 1,
+      backgroundColor: colors.reader,
+      justifyContent: "center",
+    },
 
-  pdf: {
-    flex: 1,
-    width: "100%",
-    backgroundColor: "#F1F5F9",
-  },
+    pdf: {
+      flex: 1,
+      width: "100%",
+      backgroundColor: colors.reader,
+    },
 
-  centralizado: {
-    alignItems: "center",
-    padding: 24,
-    gap: 12,
-  },
+    centralizado: {
+      alignItems: "center",
+      padding: 24,
+      gap: 12,
+    },
 
-  erro: {
-    fontFamily: "Poppins_400Regular",
-    color: "#64748B",
-    textAlign: "center",
-  },
+    erro: {
+      fontFamily: "Poppins_400Regular",
+      color: colors.secondaryText,
+      textAlign: "center",
+    },
 
-  rodape: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
+    rodape: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+    },
 
-  paginas: {
-    fontFamily: "Poppins_500Medium",
-    fontSize: 13,
-    color: "#475569",
-  },
-});
+    paginas: {
+      fontFamily: "Poppins_500Medium",
+      fontSize: 13,
+      color: colors.secondaryText,
+    },
+  });
+}
