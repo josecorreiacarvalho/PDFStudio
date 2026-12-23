@@ -391,7 +391,7 @@ function Principal() {
             icone="refresh-outline"
             onPress={restaurarPasta}
           />
-          <View style={styles.card}>
+          <View style={[styles.card, styles.cardSobre]}>
             <Image
               source={require("./assets/pdf-logo.png")}
               style={styles.logo}
@@ -647,7 +647,7 @@ function criarEstilos(colors: Cores, isDark: boolean) {
   },
   logo: {
     width: 150,
-    height: 65,
+    height: 45,
     resizeMode: "contain",
   },
   desenvolvedor: {
@@ -689,5 +689,9 @@ function criarEstilos(colors: Cores, isDark: boolean) {
     marginTop: 4,
     tintColor: colors.text,
   },
+  cardSobre: {
+  paddingVertical: 20,
+  gap: 2,
+},
 });
 }

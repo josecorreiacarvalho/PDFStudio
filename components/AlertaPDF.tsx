@@ -25,7 +25,7 @@ export const AlertaPDF = {
     titulo: string,
     mensagem?: string,
     botoes?: AlertButton[],
-    opcoes?: AlertOptions
+    opcoes?: AlertOptions,
   ) {
     exibirAlerta?.({
       titulo,
@@ -70,23 +70,28 @@ export default function AlertaPDFProvider() {
       statusBarTranslucent
       onRequestClose={fechar}
     >
-      <Pressable style={styles.fundo} onPress={fechar}>
+      <Pressable
+        style={[
+          styles.fundo,
+          dados?.titulo === "Tema do aplicativo" && styles.fundoTema,
+        ]}
+        onPress={fechar}
+      >
         <Pressable
-          style={styles.card}
+          style={[
+            styles.card,
+            dados?.titulo === "Tema do aplicativo" && styles.cardTema,
+          ]}
           onPress={(evento) => evento.stopPropagation()}
         >
-          <Text style={styles.titulo}>
-            {dados?.titulo}
-          </Text>
+          <Text style={styles.titulo}>{dados?.titulo}</Text>
 
           {!!dados?.mensagem && (
             <ScrollView
               style={styles.rolagem}
               showsVerticalScrollIndicator={false}
             >
-              <Text style={styles.mensagem}>
-                {dados.mensagem}
-              </Text>
+              <Text style={styles.mensagem}>{dados.mensagem}</Text>
             </ScrollView>
           )}
 
@@ -124,9 +129,7 @@ function criarEstilos(colors: Cores, isDark: boolean) {
   return StyleSheet.create({
     fundo: {
       flex: 1,
-      backgroundColor: isDark
-        ? "rgba(0,0,0,0.55)"
-        : "rgba(15,23,42,0.35)",
+      backgroundColor: isDark ? "rgba(0,0,0,0.55)" : "rgba(15,23,42,0.35)",
       justifyContent: "center",
       alignItems: "center",
       padding: 24,
@@ -138,9 +141,7 @@ function criarEstilos(colors: Cores, isDark: boolean) {
       backgroundColor: colors.modal,
       borderRadius: 24,
       borderWidth: 1,
-      borderColor: isDark
-        ? "rgba(103,232,249,0.25)"
-        : colors.border,
+      borderColor: isDark ? "rgba(103,232,249,0.25)" : colors.border,
       padding: 24,
     },
 
@@ -173,9 +174,7 @@ function criarEstilos(colors: Cores, isDark: boolean) {
       backgroundColor: isDark
         ? "rgba(34,211,238,0.12)"
         : "rgba(8,126,149,0.10)",
-      borderColor: isDark
-        ? "rgba(34,211,238,0.30)"
-        : "rgba(8,126,149,0.25)",
+      borderColor: isDark ? "rgba(34,211,238,0.30)" : "rgba(8,126,149,0.25)",
       borderWidth: 1,
       borderRadius: 14,
       minHeight: 48,
@@ -189,18 +188,12 @@ function criarEstilos(colors: Cores, isDark: boolean) {
       backgroundColor: isDark
         ? "rgba(148,163,184,0.10)"
         : "rgba(100,116,139,0.10)",
-      borderColor: isDark
-        ? "rgba(148,163,184,0.25)"
-        : "rgba(100,116,139,0.25)",
+      borderColor: isDark ? "rgba(148,163,184,0.25)" : "rgba(100,116,139,0.25)",
     },
 
     excluir: {
-      backgroundColor: isDark
-        ? "rgba(239,68,68,0.15)"
-        : "rgba(220,38,38,0.08)",
-      borderColor: isDark
-        ? "rgba(239,68,68,0.35)"
-        : "rgba(220,38,38,0.25)",
+      backgroundColor: isDark ? "rgba(239,68,68,0.15)" : "rgba(220,38,38,0.08)",
+      borderColor: isDark ? "rgba(239,68,68,0.35)" : "rgba(220,38,38,0.25)",
     },
 
     textoBotao: {
@@ -216,6 +209,16 @@ function criarEstilos(colors: Cores, isDark: boolean) {
 
     textoExcluir: {
       color: colors.danger,
+    },
+    fundoTema: {
+      paddingHorizontal: 14,
+    },
+
+    cardTema: {
+      maxWidth: "100%",
+      borderRadius: 20,
+       padding: 11,
+      transform: [{ translateY: 75 }],
     },
   });
 }

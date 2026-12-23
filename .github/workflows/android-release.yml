@@ -24,6 +24,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
       - name: Instalar dependências
         run: npm ci
 
@@ -50,3 +55,4 @@ jobs:
           name: PDFStudio-1.0.0
           path: apk/PDFStudio-1.0.0.apk
           retention-days: 15
+          if-no-files-found: error

@@ -49,46 +49,30 @@ export default function TelaPDF({
         <View style={styles.cabecalho}>
           {onVoltar && (
             <Pressable
-              style={styles.voltar}
+              style={[styles.ajustes, { left: 14, right: undefined }]}
               onPress={onVoltar}
             >
-              <Ionicons
-                name="arrow-back"
-                size={25}
-                color={colors.text}
-              />
+              <Ionicons name="arrow-back" size={25} color={colors.text} />
             </Pressable>
           )}
 
           {onAjustes && (
-            <Pressable
-              style={styles.ajustes}
-              onPress={onAjustes}
-            >
-              <Ionicons
-                name="settings-outline"
-                size={26}
-                color={colors.text}
-              />
+            <Pressable style={styles.ajustes} onPress={onAjustes}>
+              <Ionicons name="settings-outline" size={26} color={colors.text} />
             </Pressable>
           )}
 
-          <Ionicons
-            name={icone}
-            size={48}
-            color={colors.accent}
-          />
+          <Ionicons name={icone} size={48} color={colors.accent} />
 
           <Text style={styles.titulo}>{titulo}</Text>
 
-          <Text style={styles.subtitulo}>
-            {subtitulo}
-          </Text>
+          <Text style={styles.subtitulo}>{subtitulo}</Text>
         </View>
 
         <View style={styles.areaRolagem}>
           <ScrollView
             style={styles.scroll}
+            scrollEnabled={titulo !== "Ajustes"}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.conteudo}
             overScrollMode="never"
@@ -112,18 +96,12 @@ type CardProps = {
   onPress: () => void;
 };
 
-export function CardPDF({
-  titulo,
-  descricao,
-  icone,
-  cor,
-  onPress,
-}: CardProps) {
+export function CardPDF({ titulo, descricao, icone, cor, onPress }: CardProps) {
   const { colors, isDark } = usePDFTheme();
   const styles = criarEstilos(colors);
 
   const corIcone = isDark
-    ? cor ?? colors.accent
+    ? (cor ?? colors.accent)
     : cor === "#67E8F9"
       ? "#0891B2"
       : cor === "#60A5FA"
@@ -132,37 +110,21 @@ export function CardPDF({
           ? "#15803D"
           : cor === "#FB923C"
             ? "#C2410C"
-            : cor ?? colors.accent;
+            : (cor ?? colors.accent);
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        pressed && styles.cardPressionado,
-      ]}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressionado]}
     >
-      <View
-        style={[
-          styles.icone,
-          { backgroundColor: `${corIcone}25` },
-        ]}
-      >
-        <Ionicons
-          name={icone}
-          size={29}
-          color={corIcone}
-        />
+      <View style={[styles.icone, { backgroundColor: `${corIcone}25` }]}>
+        <Ionicons name={icone} size={29} color={corIcone} />
       </View>
 
       <View style={styles.info}>
-        <Text style={styles.cardTitulo}>
-          {titulo}
-        </Text>
+        <Text style={styles.cardTitulo}>{titulo}</Text>
 
-        <Text style={styles.cardDescricao}>
-          {descricao}
-        </Text>
+        <Text style={styles.cardDescricao}>{descricao}</Text>
       </View>
     </Pressable>
   );
@@ -219,6 +181,8 @@ function criarEstilos(colors: Cores) {
       height: 44,
       borderRadius: 15,
       backgroundColor: colors.iconBox,
+      borderWidth: 1,
+      borderColor: colors.border,
       alignItems: "center",
       justifyContent: "center",
     },

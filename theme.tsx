@@ -17,7 +17,7 @@ const claro = {
   text: "#1E293B",
   secondaryText: "#475569",
   card: "rgba(255,255,255,0.75)",
-  border: "rgba(51,65,85,0.20)",
+  border: "rgba(51,65,85,0.35)",
   iconBox: "rgba(30,64,175,0.10)",
   accent: "#DC2626",
   modal: "rgba(255,255,255,0.97)",
